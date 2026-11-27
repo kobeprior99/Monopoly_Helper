@@ -98,6 +98,8 @@ Each player gets a personal screen showing their cash and one-tap buttons for th
 - **No overdrafts:** a payment that is more than your balance is rejected.
 - **Input checks:** amounts must be more than $0 and no more than $1,000,000.
 - **Reset game for everyone:** clears all players, money, and history. It asks for confirmation, or for the password if one was set.
+
+
 ## Customizing the rules
  
 The house rules are constants at the top of `monopoly_bank.py`. Edit them and restart the server:
@@ -126,3 +128,5 @@ The income tax button's preview amount in the browser uses a hardcoded `0.1` in 
 - The server listens on all network interfaces (`0.0.0.0`) so phones can connect.
 - The log shows the 30 most recent moves, and undo history keeps the latest 200.
  
+## Support me 
+https://buymeacoffee.com/kobeprior
