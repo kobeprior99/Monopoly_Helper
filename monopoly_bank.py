@@ -132,6 +132,16 @@ def act(pid, kind, raw_amount=None, to=None):
             raise ValueError("Pick another player to pay.")
         deltas = {pid: -amt, to: amt}
         msg = f"{name} paid {other['name']} {fmt(amt)}"
+    elif kind == "everyone":
+        amt = parse_amount(raw_amount)
+        others = [k for k in G["players"] if k != pid]
+        if not others:
+            raise ValueError("No other players to pay.")
+        deltas = {pid: -amt * len(others)}
+        for k in others:
+            deltas[k] = amt
+        msg = f"{name} paid everyone {fmt(amt)} ({fmt(amt * len(others))} total)"
+
     else:
         raise ValueError("Unknown action.")
 
@@ -235,6 +245,8 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
 .row{display:flex;gap:8px;margin-top:8px}
 .row>*{flex:1;min-width:0}
 .row>button{flex:0 0 auto;min-width:96px}
+.chips{display:flex;gap:8px;margin-top:8px}
+.chips button{flex:1;min-width:0;min-height:40px;padding:8px 4px;background:#fff}
 
 /* balance: styled like a banknote */
 .note{background:var(--b100);border:2px solid var(--line);border-radius:6px;padding:6px;margin-bottom:14px}
@@ -307,6 +319,7 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
     <h2>Pay a player</h2>
     <select id="toSel"></select>
     <div class="row"><input id="plAmt" type="number" inputmode="numeric" min="1" placeholder="Amount"><button id="plBtn">Pay player</button></div>
+    <div class="row"><button class="wide" id="everyoneBtn" style="background:var(--b5)">Pay everyone (amount each)</button></div>
     <div class="sub" style="margin-top:6px;color:var(--muted)">Rent and deals.</div>
   </div>
 
@@ -436,6 +449,29 @@ $("plBtn").onclick = () => act("player", {amount: $("plAmt").value, to: $("toSel
 $("potBtn").onclick = () => act("pot", {amount: $("miscAmt").value}, $("miscAmt"));
 $("collectBtn").onclick = () => act("collect", {amount: $("miscAmt").value}, $("miscAmt"));
 $("undoBtn").onclick = () => act("undo");
+$("everyoneBtn").onclick = () => act("everyone", {amount: $("plAmt").value}, $("plAmt"));
+// quick-entry buttons under every amount box
+document.querySelectorAll('input[type="number"]').forEach(inp => {
+  const wrap = document.createElement("div");
+  wrap.className = "chips";
+  [1, 5, 20, 50].forEach(v => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "+" + v;
+    b.onclick = () => {
+      inp.value = (parseInt(inp.value, 10) || 0) + v;
+    };
+    wrap.append(b);
+  });
+
+  const c = document.createElement("button");
+  c.type = "button";
+  c.textContent = "Clear";
+  c.onclick = () => { inp.value = ""; };
+  wrap.append(c);
+
+  inp.parentElement.after(wrap);
+});
 $("resetBtn").onclick = async () => {
   let pw = "";
   if (S && S.reset_locked) {
