@@ -397,11 +397,13 @@ function render() {
 
   const ul = $("players");
   ul.textContent = "";
-  S.players.forEach(p => {
+  [...S.players]
+    .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name))
+    .forEach((p, i) => {
     const li = document.createElement("li");
     const n = document.createElement("span");
     n.className = "n" + (p.id === me ? " me" : "");
-    n.textContent = p.name + (p.id === me ? " (you)" : "");
+    n.textContent = (i + 1) + ". " + p.name + (p.id === me ? " (you)" : "");
     const v = document.createElement("span");
     v.className = "v"; v.textContent = money(p.balance);
     li.append(n, v); ul.append(li);
