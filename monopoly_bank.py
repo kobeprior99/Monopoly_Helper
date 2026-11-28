@@ -32,8 +32,8 @@ def fmt(n):
     return f"${n:,}"
 
 
-def add_log(msg):
-    G["log"].append({"t": time.strftime("%H:%M"), "msg": msg})
+def add_log(msg, d=None):
+    G["log"].append({"t": time.strftime("%H:%M"), "msg": msg, "d": d})
     del G["log"][:-60]
 
 
@@ -97,14 +97,14 @@ def act(pid, kind, raw_amount=None, to=None):
             if G["history"][i]["by"] == pid:
                 e = G["history"].pop(i)
                 apply_deltas(e["deltas"], -1)
-                add_log(f"{name} undid: {e['msg']}")
+                add_log(f"{name} undid: {e['msg']}", -e["deltas"].get(pid, 0))
                 return
         raise ValueError("Nothing to undo.")
 
     if kind == "go":
-        deltas, msg = {pid: PASS_GO}, f"{name} passed Go (+{fmt(PASS_GO)})"
+        deltas, msg = {pid: PASS_GO}, f"{name} passed Go +{fmt(PASS_GO)}"
     elif kind == "landgo":
-        deltas, msg = {pid: LAND_GO}, f"{name} landed on Go (+{fmt(LAND_GO)})"
+        deltas, msg = {pid: LAND_GO}, f"{name} landed on Go +{fmt(LAND_GO)}"
     elif kind == "tax":
         amt = max(0, min(round(me["balance"] * TAX_RATE), TAX_CAP))
         deltas = {pid: -amt, "pot": amt}
@@ -151,7 +151,7 @@ def act(pid, kind, raw_amount=None, to=None):
     apply_deltas(deltas)
     G["history"].append({"by": pid, "deltas": deltas, "msg": msg})
     del G["history"][:-200]
-    add_log(msg)
+    add_log(msg, deltas.get(pid, 0))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -220,8 +220,9 @@ PAGE = r"""<!doctype html>
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0}
-body{background:var(--board);color:var(--ink);font-family:var(--sans);font-size:16px;
+html{font-size:18px}
+body{margin:0}
+body{background:var(--board);color:var(--ink);font-family:var(--sans);font-size:1rem;
   padding:max(14px,env(safe-area-inset-top)) 14px max(28px,env(safe-area-inset-bottom));
   max-width:520px;margin:0 auto;line-height:1.35}
 h1,h2{font-family:var(--serif);margin:0}
@@ -353,6 +354,7 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
 <script>
 const $ = id => document.getElementById(id);
 const money = n => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString();
+const signed = n => n < 0 ? "(-$" + Math.abs(n).toLocaleString() + ")" : "+$" + n.toLocaleString();
 let me = null, S = null, selKey = "";
 try { me = localStorage.getItem("mb_id"); } catch (e) {}
 
@@ -389,9 +391,9 @@ function render() {
 
   $("myName").textContent = mine.name;
   $("myBal").textContent = money(mine.balance);
-  $("goAmt").textContent = "+" + money(S.go);
-  $("landAmt").textContent = "+" + money(S.landgo);
-  $("taxAmt").textContent = "-" + money(Math.max(0, Math.min(Math.round(mine.balance * 0.1), S.taxcap)));
+  $("goAmt").textContent = signed(S.go);
+  $("landAmt").textContent = signed(S.landgo);
+  $("taxAmt").textContent = signed(-Math.max(0, Math.min(Math.round(mine.balance * 0.1), S.taxcap)));
   $("potAmt").textContent = money(S.pot);
   $("potList").textContent = money(S.pot);
 
@@ -456,7 +458,7 @@ $("everyoneBtn").onclick = () => act("everyone", {amount: $("plAmt").value}, $("
 document.querySelectorAll('input[type="number"]').forEach(inp => {
   const wrap = document.createElement("div");
   wrap.className = "chips";
-  [1, 5, 20, 50].forEach(v => {
+  [1, 5, 20, 50, 100].forEach(v => {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = "+" + v;
@@ -465,12 +467,6 @@ document.querySelectorAll('input[type="number"]').forEach(inp => {
     };
     wrap.append(b);
   });
-
-  const c = document.createElement("button");
-  c.type = "button";
-  c.textContent = "Clear";
-  c.onclick = () => { inp.value = ""; };
-  wrap.append(c);
 
   inp.parentElement.after(wrap);
 });
