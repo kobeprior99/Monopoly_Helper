@@ -156,7 +156,11 @@ def act(pid, kind, raw_amount=None, to=None):
     add_log(msg, deltas.get(pid, 0))
 
     # who hears what: money in = "good" for the receiver, fines/payments to bank or pot = "bad" for the payer
-    if kind in ("go", "landgo", "parking", "collect"):
+    if kind == "go":
+        fx = [(pid, "go")]
+    elif kind in ("landgo", "parking"):
+        fx = [(pid, "fanfare")]
+    elif kind == "collect":
         fx = [(pid, "good")]
     elif kind in ("tax", "bank", "pot"):
         fx = [(pid, "bad")]
@@ -419,6 +423,51 @@ function buzz() {
   } catch (e) {}
 }
 
+// brassy trumpet fanfare for landing on Go or Free Parking
+function fanfare() {
+  try {
+    unlockAudio();
+    const t0 = audioCtx.currentTime;
+    [[392, 0, 0.12], [392, 0.14, 0.12], [392, 0.28, 0.12], [523.25, 0.42, 0.34], [659.25, 0.78, 0.7]]
+      .forEach(([freq, delay, dur]) => {
+        [-6, 6].forEach(detune => {
+          const o = audioCtx.createOscillator(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+          o.type = "sawtooth";
+          o.frequency.value = freq;
+          o.detune.value = detune;
+          f.type = "lowpass";
+          f.frequency.setValueAtTime(600, t0 + delay);
+          f.frequency.exponentialRampToValueAtTime(3000, t0 + delay + 0.06);
+          g.gain.setValueAtTime(0.0001, t0 + delay);
+          g.gain.exponentialRampToValueAtTime(0.14, t0 + delay + 0.02);
+          g.gain.setValueAtTime(0.14, t0 + delay + dur);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + dur + 0.15);
+          o.connect(f); f.connect(g); g.connect(audioCtx.destination);
+          o.start(t0 + delay); o.stop(t0 + delay + dur + 0.2);
+        });
+      });
+  } catch (e) {}
+}
+
+// quick rising sparkle for passing Go
+function goTone() {
+  try {
+    unlockAudio();
+    const t0 = audioCtx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const d = i * 0.07;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0 + d);
+      g.gain.exponentialRampToValueAtTime(0.3, t0 + d + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.35);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0 + d); o.stop(t0 + d + 0.4);
+    });
+  } catch (e) {}
+}
+
 // play a sound only for events addressed to this player
 let lastSeq = null;
 function maybeChime() {
@@ -427,6 +476,8 @@ function maybeChime() {
   const mine = (S.events || []).filter(e => e.seq > lastSeq && e.who === me);
   if (mine.some(e => e.kind === "good")) chaching();
   if (mine.some(e => e.kind === "bad")) buzz();
+  if (mine.some(e => e.kind === "fanfare")) fanfare();
+  if (mine.some(e => e.kind === "go")) goTone();
   lastSeq = Math.max(lastSeq, S.seq);
 }
 
