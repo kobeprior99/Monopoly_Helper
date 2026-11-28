@@ -323,19 +323,6 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
     <div class="bal" id="myBal"></div>
   </div></div>
 
-  <div class="grid">
-    <button class="go" data-act="go"><span class="amt" id="goAmt"></span><span class="lbl">Pass Go</span></button>
-    <button class="land" data-act="landgo"><span class="amt" id="landAmt"></span><span class="lbl">Land on Go</span></button>
-    <button class="tax" data-act="tax"><span class="amt" id="taxAmt"></span><span class="lbl">Pay income tax</span></button>
-    <button class="park" data-act="parking"><span class="amt" id="potAmt"></span><span class="lbl">Land on Free Parking</span></button>
-  </div>
-
-  <div class="card">
-    <h2>Pay the bank</h2>
-    <div class="row"><input id="bankAmt" type="number" inputmode="numeric" min="1" placeholder="Amount"><button id="bankBtn">Pay bank</button></div>
-    <div class="sub" style="margin-top:6px;color:var(--muted)">Property, houses, mortgage fees.</div>
-  </div>
-
   <div class="card">
     <h2>Pay a player</h2>
     <select id="toSel"></select>
@@ -345,13 +332,26 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
   </div>
 
   <div class="card">
-    <h2>Chance and fines</h2>
-    <div class="row"><input id="miscAmt" type="number" inputmode="numeric" min="1" placeholder="Amount"></div>
+    <h2>Bank</h2>
+    <div class="row"><input id="bankAmt" type="number" inputmode="numeric" min="1" placeholder="Amount"></div>
     <div class="row">
-      <button id="potBtn" style="background:var(--b5)">Pay Free Parking</button>
+      <button id="bankBtn">Pay bank</button>
       <button id="collectBtn" style="background:var(--b20)">Collect from bank</button>
     </div>
-    <div class="sub" style="margin-top:6px;color:var(--muted)">Chance cards that make you pay go into the Free Parking pot.</div>
+    <div class="sub" style="margin-top:6px;color:var(--muted)">Property, houses, mortgage fees, or bank payouts.</div>
+  </div>
+
+  <div class="card">
+    <h2>Pay Free Parking</h2>
+    <div class="row"><input id="potAmtInput" type="number" inputmode="numeric" min="1" placeholder="Amount"><button id="potBtn" style="background:var(--b5)">Pay pot</button></div>
+    <div class="sub" style="margin-top:6px;color:var(--muted)">Chance cards and fines that go into the Free Parking pot.</div>
+  </div>
+
+  <div class="grid">
+    <button class="land" data-act="landgo"><span class="amt" id="landAmt"></span><span class="lbl">Land on Go</span></button>
+    <button class="go" data-act="go"><span class="amt" id="goAmt"></span><span class="lbl">Pass Go</span></button>
+    <button class="park" data-act="parking"><span class="amt" id="potAmt"></span><span class="lbl">Land on Free Parking</span></button>
+    <button class="tax" data-act="tax"><span class="amt" id="taxAmt"></span><span class="lbl">Pay income tax</span></button>
   </div>
 
   <div class="card">
@@ -576,9 +576,9 @@ async function act(type, extra, clear) {
 
 document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act));
 $("bankBtn").onclick = () => act("bank", {amount: $("bankAmt").value}, $("bankAmt"));
+$("collectBtn").onclick = () => act("collect", {amount: $("bankAmt").value}, $("bankAmt"));
 $("plBtn").onclick = () => act("player", {amount: $("plAmt").value, to: $("toSel").value}, $("plAmt"));
-$("potBtn").onclick = () => act("pot", {amount: $("miscAmt").value}, $("miscAmt"));
-$("collectBtn").onclick = () => act("collect", {amount: $("miscAmt").value}, $("miscAmt"));
+$("potBtn").onclick = () => act("pot", {amount: $("potAmtInput").value}, $("potAmtInput"));
 $("undoBtn").onclick = () => act("undo");
 $("everyoneBtn").onclick = () => act("everyone", {amount: $("plAmt").value}, $("plAmt"));
 // quick-entry buttons under every amount box
