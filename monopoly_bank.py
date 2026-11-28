@@ -24,7 +24,7 @@ TAX_RATE = 0.10
 TAX_CAP = 300
 
 lock = threading.Lock()
-G = {"players": {}, "pot": 0, "log": [], "history": []}
+G = {"players": {}, "pot": 0, "log": [], "history": [], "seq": 0, "events": []}
 RESET_PASSWORD = ""  # set with --reset-password or the MONOPOLY_RESET_PASSWORD env var
 
 
@@ -44,6 +44,8 @@ def public_state():
             for pid, p in G["players"].items()
         ],
         "pot": G["pot"],
+        "seq": G["seq"],
+        "events": G["events"][-20:],
         "log": G["log"][-30:][::-1],
         "start": START_MONEY,
         "go": PASS_GO,
@@ -152,6 +154,20 @@ def act(pid, kind, raw_amount=None, to=None):
     G["history"].append({"by": pid, "deltas": deltas, "msg": msg})
     del G["history"][:-200]
     add_log(msg, deltas.get(pid, 0))
+
+    # who hears what: money in = "good" for the receiver, fines/payments to bank or pot = "bad" for the payer
+    if kind in ("go", "landgo", "parking", "collect"):
+        fx = [(pid, "good")]
+    elif kind in ("tax", "bank", "pot"):
+        fx = [(pid, "bad")]
+    elif kind in ("player", "everyone"):
+        fx = [(k, "good") for k in deltas if k not in (pid, "pot")]
+    else:
+        fx = []
+    for who, tone in fx:
+        G["seq"] += 1
+        G["events"].append({"seq": G["seq"], "who": who, "kind": tone})
+    del G["events"][:-50]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -355,6 +371,65 @@ button.ghost{background:transparent;font-weight:600;min-height:44px}
 const $ = id => document.getElementById(id);
 const money = n => (n < 0 ? "-$" : "$") + Math.abs(n).toLocaleString();
 const signed = n => n < 0 ? "(-$" + Math.abs(n).toLocaleString() + ")" : "+$" + n.toLocaleString();
+
+let audioCtx = null;
+function chaching() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    [[1318.5, 0], [1760, 0.09]].forEach(([freq, delay]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "triangle";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0 + delay);
+      g.gain.exponentialRampToValueAtTime(0.4, t0 + delay + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + 0.6);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0 + delay); o.stop(t0 + delay + 0.65);
+    });
+  } catch (e) {}
+}
+
+// phones keep audio locked until a tap, so wake it up on any touch
+function unlockAudio() {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+["pointerdown", "touchstart", "click", "keydown"].forEach(ev =>
+  document.addEventListener(ev, unlockAudio, {passive: true}));
+
+// low, falling "womp" for money going out to the bank or Free Parking
+function buzz() {
+  try {
+    unlockAudio();
+    const t0 = audioCtx.currentTime;
+    [[330, 0], [220, 0.16]].forEach(([freq, delay]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sawtooth";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0 + delay);
+      g.gain.exponentialRampToValueAtTime(0.2, t0 + delay + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + delay + 0.4);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t0 + delay); o.stop(t0 + delay + 0.45);
+    });
+  } catch (e) {}
+}
+
+// play a sound only for events addressed to this player
+let lastSeq = null;
+function maybeChime() {
+  if (!S || typeof S.seq !== "number") return;
+  if (lastSeq === null) { lastSeq = S.seq; return; }
+  const mine = (S.events || []).filter(e => e.seq > lastSeq && e.who === me);
+  if (mine.some(e => e.kind === "good")) chaching();
+  if (mine.some(e => e.kind === "bad")) buzz();
+  lastSeq = Math.max(lastSeq, S.seq);
+}
+
 let me = null, S = null, selKey = "";
 try { me = localStorage.getItem("mb_id"); } catch (e) {}
 
@@ -442,6 +517,7 @@ async function act(type, extra, clear) {
   try {
     const j = await api("/api/action", Object.assign({id: me, type}, extra || {}));
     S = j.state; render();
+    maybeChime();
     if (clear) clear.value = "";
     if (navigator.vibrate) navigator.vibrate(15);
   } catch (e) { toast(e.message, true); }
@@ -491,7 +567,7 @@ $("joinBtn").onclick = doJoin;
 $("name").addEventListener("keydown", e => { if (e.key === "Enter") doJoin(); });
 
 async function poll() {
-  try { S = await (await fetch("/api/state", {cache: "no-store"})).json(); render(); } catch (e) {}
+  try { S = await (await fetch("/api/state", {cache: "no-store"})).json(); render(); maybeChime(); } catch (e) {}
 }
 poll().then(() => { if (!me) $("join").classList.remove("hidden"); });
 setInterval(poll, 1500);
@@ -524,7 +600,7 @@ if __name__ == "__main__":
     print("\nMonopoly Bank is running.")
     print(f"  Everyone on your Wi-Fi opens:  http://{lan_ip()}:{port}")
     print(f"  On this computer:              http://localhost:{port}")
-    print("in a seperate terminal:")
+    print("in a separate terminal:")
     print(f"cloudflared tunnel --url http://localhost:{port}")
     if RESET_PASSWORD:
         print("  Reset is password-protected.")
