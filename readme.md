@@ -130,3 +130,4 @@ The income tax button's preview amount in the browser uses a hardcoded `0.1` in 
  
 ## Support me 
 https://buymeacoffee.com/kobeprior
+Any little bit helps
