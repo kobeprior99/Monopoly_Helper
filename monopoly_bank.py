@@ -5,8 +5,10 @@ Monopoly Bank: a phone-friendly banking helper for family game night.
 Run:   python3 monopoly_bank.py            (no installs needed, Python 3.8+)
 Then:  everyone on the same Wi-Fi opens the http://<your-ip>:8000 address it prints.
 Options: python3 monopoly_bank.py --port 9000
-         python3 monopoly_bank.py --reset-password secret   (require a password to reset the game)
+         python3 monopoly_bank.py --reset-password secret
+         (require a password to reset the game)
 """
+
 import argparse
 import hmac
 import json
@@ -155,7 +157,8 @@ def act(pid, kind, raw_amount=None, to=None):
     del G["history"][:-200]
     add_log(msg, deltas.get(pid, 0))
 
-    # who hears what: money in = "good" for the receiver, fines/payments to bank or pot = "bad" for the payer
+    # who hears what: money in = "good" for the receiver,
+    #fines/payments to bank or pot = "bad" for the payer
     if kind == "go":
         fx = [(pid, "go")]
     elif kind in ("landgo", "parking"):
@@ -203,9 +206,16 @@ class Handler(BaseHTTPRequestHandler):
             with lock:
                 if path == "/api/join":
                     pid = join(body.get("name", ""))
-                    return self.send(200, json.dumps({"id": pid, "state": public_state()}))
+                    return self.send(
+                        200, json.dumps({"id": pid, "state": public_state()})
+                    )
                 if path == "/api/action":
-                    act(body.get("id"), body.get("type"), body.get("amount"), body.get("to"))
+                    act(
+                        body.get("id"),
+                        body.get("type"),
+                        body.get("amount"),
+                        body.get("to"),
+                    )
                     return self.send(200, json.dumps({"state": public_state()}))
                 if path == "/api/reset":
                     if RESET_PASSWORD and not hmac.compare_digest(
@@ -642,8 +652,11 @@ def lan_ip():
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--reset-password", default=os.environ.get("MONOPOLY_RESET_PASSWORD", ""),
-                    help="require this password to reset the game for everyone")
+    ap.add_argument(
+        "--reset-password",
+        default=os.environ.get("MONOPOLY_RESET_PASSWORD", ""),
+        help="require this password to reset the game for everyone",
+    )
     args = ap.parse_args()
     port = args.port
     RESET_PASSWORD = args.reset_password
